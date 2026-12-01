@@ -129,6 +129,11 @@ _TOWN_SEARCH_RE = re.compile(rf"\b({_TOWN_ALT})\b", re.IGNORECASE)
 # A bare `Cebu` counts only as a whole token: names end in it (`Caveman's Kitchen Cebu`).
 _GLUED_TOWN_RE = re.compile(rf"\s((?!cebu$)(?:{_TOWN_ALT}))$", re.IGNORECASE)
 _ZERO_WIDTH_RE = re.compile("[​‌‍⁠﻿]")
+# `Portion Tisa, of Cebu City, …` (posted once): `of` slipped past the barangays.
+_MISPLACED_OF_RE = re.compile(
+    rf"^((?:a\s+)?portions?)\s+(?!of\b)([^,\n(]+?),\s+of\s+(?=(?:{_TOWN_ALT})\b)",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -264,6 +269,7 @@ def _finish(layout, towns, tokens, segments, warnings) -> Segmented:
 
 def segment(areas_raw: str) -> Segmented:
     text = _ZERO_WIDTH_RE.sub("", areas_raw).replace("\r", "").strip()
+    text = _MISPLACED_OF_RE.sub(r"\1 of \2, ", text)
     labels = _labels(text)
     if not labels:
         free = _parse_free(_collapse(text))
