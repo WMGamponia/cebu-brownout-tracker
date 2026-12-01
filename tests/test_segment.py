@@ -319,3 +319,13 @@ def test_no_text_dropped():
         have = set(_words(out))
         lost = [w for w in _words(text) if w not in have and not _DROPPABLE.match(w)]
         assert not lost, (text, lost)
+
+
+def test_misplaced_of_after_first_barangay():
+    # VECO, Nov 29-Dec 5 2026: `of` slipped past the barangay.
+    s = segment(
+        "Portion Tisa, of Cebu City, along portion of Cebu S Hills Rd.\n"
+        "View the map here:\nhttps://tinyurl.com/3xbm225d"
+    )
+    assert (s.layout, s.towns, s.barangay_tokens) == ("structured", ["Cebu City"], ["Tisa"])
+    assert Segment(None, "along portion of Cebu S Hills Rd.") in s.segments
