@@ -48,7 +48,11 @@ const state = { doc: null, boundaries: null, layer: null, edges: [], fitted: fal
 // The live server's /stats.json, or a snapshot's stats/<range>.json (Phase 6 spec 4.3).
 let src = makeSource("live", null);
 
-const map = L.map("map", { attributionControl: true });
+// The map sits in a scrolling page: the wheel scrolls the page until the map is clicked, and
+// again once the pointer leaves it.
+const map = L.map("map", { attributionControl: true, scrollWheelZoom: false });
+map.on("click focus", () => map.scrollWheelZoom.enable());
+map.on("mouseout", () => map.scrollWheelZoom.disable());
 map.attributionControl.setPrefix(false);
 addTiles(L, map);
 map.setView([10.32, 123.9], 11);

@@ -87,7 +87,7 @@ h1 { font-size: var(--fs-l); margin: 0; }
 
 /* Barangay card (bcard.js): week strip, then the selected day's outages. */
 .bcard-town { margin: 2px 0 8px; font-size: var(--fs-s); }
-.strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 8px; }
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-bottom: 8px; } /* one column per day shown */
 .cell {
   height: 30px;
   border-radius: 6px;
@@ -129,7 +129,9 @@ h1 { font-size: var(--fs-l); margin: 0; }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; }
 .menu-links { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hairline); }
 .info p { margin: 6px 0; font-size: var(--fs-s); }
-.leaflet-top.leaflet-right { top: calc(var(--gutter) + 48px); right: calc(var(--gutter) - 10px); }
+/* The zoom buttons sit under the round buttons, in the same column and with the same gap
+   (Leaflet gives each control a 10px margin). */
+.leaflet-top.leaflet-right { top: calc(var(--gutter) + var(--round) - 2px); right: calc(var(--gutter) - 10px); }
 
 /* Legend */
 .legend-card { padding: 8px 12px; }
@@ -155,7 +157,7 @@ h1 { font-size: var(--fs-l); margin: 0; }
   z-index: 1000;
   bottom: var(--gutter);
   left: calc(var(--gutter) + 380px);
-  right: calc(var(--gutter) + 120px);
+  right: calc(var(--gutter) + 160px); /* clear of the OSM attribution */
   display: flex;
   align-items: center;
   gap: 10px;
@@ -236,19 +238,32 @@ h1 { font-size: var(--fs-l); margin: 0; }
 
 /* Narrow screens: the bar spans the width, with the track on its own row; the legend folds. */
 @media (max-width: 1099px) {
-  .timebar { left: calc(var(--gutter) + 56px); right: var(--gutter); }
+  .timebar { left: calc(2 * var(--gutter) + var(--round)); right: var(--gutter); }
+  /* The legend button sits centred on the bar's height. */
+  .corner-bl { bottom: calc(var(--gutter) + (var(--bar-h) - var(--round)) / 2); }
   .legend-btn { display: inline-flex; }
   .legend-card { display: none; position: absolute; bottom: 52px; left: 0; width: max-content; max-width: calc(100vw - 2 * var(--gutter)); }
   .legend-card.open { display: block; }
   /* OSM's attribution must stay visible: lift it above the full-width bar. */
-  .leaflet-bottom.leaflet-right { margin-bottom: calc(var(--bar-h) + var(--gutter)); }
+  .leaflet-bottom.leaflet-right { margin-bottom: calc(var(--bar-h) + var(--gutter) + 4px); }
 }
 @media (max-width: 599px) {
   :root { --gutter: 8px; --bar-h: 96px; }
   .corner-bl { bottom: calc(var(--bar-h) + 2 * var(--gutter)); }
-  .timebar { left: var(--gutter); flex-wrap: wrap; gap: 4px 6px; padding: 8px 10px; }
-  .tb-track { flex-basis: 100%; order: 4; }
-  .tb-step-day { flex: 1; justify-content: center; }
+  /* A fixed grid: play and Now, then the day; the time centred under the day; the track across
+     the bottom. (Left to wrap, the time joined the first row on days with a short label and
+     the bar jumped in height as the day changed.) */
+  .timebar {
+    left: var(--gutter);
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    align-items: center;
+    gap: 4px 6px;
+    padding: 8px 10px;
+  }
+  .tb-step-day, .tb-step-time { grid-column: 3; justify-self: center; }
+  .tb-step-time { grid-row: 2; }
+  .tb-track { grid-column: 1 / -1; }
   .tb-day { min-width: 0; }
   .corner-tl { width: calc(100vw - 2 * var(--gutter) - 104px); }
 }

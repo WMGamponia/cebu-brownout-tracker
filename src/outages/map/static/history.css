@@ -18,6 +18,7 @@ h1 { font-size: var(--fs-l); margin: 0; }
 h2 { font-size: var(--fs-m); margin: 0 0 8px; }
 .block h2 + * { margin-top: 0; }
 .block > h2:not(:first-child) { margin-top: 16px; }
+.block > p { font-size: var(--fs-s); } /* same size as the tables and lists beside them */
 .range { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: var(--fs-s); }
 .range input, .range select {
   font: inherit;
@@ -43,7 +44,7 @@ main { padding: 12px 16px 32px; max-width: 1100px; margin: 0 auto; display: flex
 .legend { list-style: none; margin: 0; padding: 0; font-size: var(--fs-s); }
 .legend li { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
 .sw { display: inline-block; width: 18px; height: 12px; border-radius: 3px; border: 1px solid #8a8a8a; flex: none; }
-.detail { font-size: var(--fs-s); }
+.detail { font-size: var(--fs-s); flex: 1; } /* the side column ends level with the map */
 .detail h3 { margin: 0 0 4px; font-size: var(--fs-m); }
 .detail p { margin: 2px 0; }
 
@@ -63,10 +64,14 @@ main { padding: 12px 16px 32px; max-width: 1100px; margin: 0 auto; display: flex
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .plain { list-style: none; margin: 0; padding: 0; font-size: var(--fs-s); }
 .plain li { margin: 3px 0; }
-.credits { font-size: var(--fs-s); color: var(--muted); }
+.credits { font-size: var(--fs-s); color: var(--muted); max-width: 80ch; }
 .credits p { margin: 4px 0; }
 @media (max-width: 760px) {
   .map-wrap, .cols { grid-template-columns: 1fr; }
   #map { height: 360px; }
   .barcol { width: 22%; }
+}
+/* On a phone the range form wraps to two rows: let the header scroll away with the page. */
+@media (max-width: 599px) {
+  .top { position: static; }
 }
