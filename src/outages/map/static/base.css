@@ -21,6 +21,7 @@
   --chart-bar: #fdbb84;
   --chart-worst: #e34a33;
   --radius: 12px;
+  --round: 40px;
   --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
   --fs-s: 13px;
   --fs-m: 14px;
@@ -59,8 +60,8 @@ a { color: var(--accent); }
 }
 
 .round-btn {
-  width: 40px;
-  height: 40px;
+  width: var(--round);
+  height: var(--round);
   border-radius: 50%;
   border: 1px solid var(--hairline);
   background: var(--card);
@@ -74,7 +75,7 @@ a { color: var(--accent); }
 }
 .round-btn[aria-expanded="true"] { border-color: var(--accent); }
 @media (pointer: coarse) {
-  .round-btn { width: 44px; height: 44px; }
+  :root { --round: 44px; }
 }
 
 .text-btn {
@@ -154,14 +155,19 @@ a { color: var(--accent); }
 }
 .leaflet-tooltip::before { display: none; }
 .leaflet-bar { border: 1px solid var(--hairline) !important; box-shadow: var(--shadow) !important; border-radius: 10px !important; overflow: hidden; }
-.leaflet-bar a, .leaflet-bar a:hover {
+/* .leaflet-touch is on every map in a touch-capable browser and would shrink these to 30px:
+   size the buttons to the round buttons' column instead (minus the bar's 1px borders). */
+.leaflet-bar a, .leaflet-bar a:hover,
+.leaflet-touch .leaflet-bar a, .leaflet-touch .leaflet-bar a:hover {
   background: var(--card);
   color: var(--text);
   border-bottom-color: var(--hairline);
-  width: 36px;
-  height: 36px;
-  line-height: 36px;
+  width: calc(var(--round) - 2px);
+  height: calc(var(--round) - 2px);
+  line-height: calc(var(--round) - 2px);
 }
+/* A clicked barangay takes focus; only keyboard focus should draw a ring around it. */
+.leaflet-interactive:focus:not(:focus-visible) { outline: none; }
 .leaflet-bar a.leaflet-disabled { background: var(--card-dim); color: var(--muted); }
 .leaflet-container .leaflet-control-attribution {
   background: rgba(24, 28, 33, 0.8);
