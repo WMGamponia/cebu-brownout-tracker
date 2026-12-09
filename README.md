@@ -362,8 +362,8 @@ all.
 The code is [MIT](LICENSE). Everything else keeps its own terms:
 
 - **Outage data** comes from VECO's public advisories, each outage linked to its post; only
-  parsed fields are published, not the posts. Not affiliated with VECO. The test fixtures are
-  trimmed excerpts of real posts, kept for the parser tests.
+  parsed fields are published, not the posts. Not affiliated with VECO or any government
+  agency. The test fixtures are trimmed excerpts of real posts, kept for the parser tests.
 - **Barangay boundaries:** [faeldon/philippines-json-maps](https://github.com/faeldon/philippines-json-maps)
   v1.1.1 (MIT), PSGC 3Q 2026.
 - **[Leaflet](https://leafletjs.com) 1.9.4** (BSD-2-Clause), vendored.

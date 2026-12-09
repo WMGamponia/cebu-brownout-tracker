@@ -83,7 +83,7 @@ LICENSES_HEAD = """\
 
 This folder is a static snapshot of the Cebu Brownout Tracker, a portfolio project, updated after
 each check from the owner's PC; it can be out of date. It is not affiliated with VECO (Visayan
-Electric Company).
+Electric Company) or any government agency.
 
 - **Outage data:** from VECO's public scheduled power interruption advisories; every outage
   links to its post. Only parsed fields are published (times, status, purpose, the affected
