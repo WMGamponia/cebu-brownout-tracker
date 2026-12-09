@@ -98,7 +98,10 @@ _LABEL_RE = re.compile(rf"(?<![^\s.A-Za-z])({_LABEL_BODY})\s*:")
 # Any other `Words:` at the start of a line is an unknown sub-label (kept, with a warning).
 _UNKNOWN_RE = re.compile(r"(?m)^[ \t]*([A-Z][^:\n]{0,40}?)\s*:")
 
-_PREFIX_RE = re.compile(r"^(?:a\s+)?portions?\s+of\s+(?:the\s+)?", re.IGNORECASE)
+# Since Dec 2026 VECO writes `Portion of Brgy. Camp 7, …` / `Portion of Brgys. A & B, …`.
+_PREFIX_RE = re.compile(
+    r"^(?:a\s+)?portions?\s+of\s+(?:the\s+)?(?:(?:brgys?|barangays?)\.?\s+)?", re.IGNORECASE
+)
 _CUE_RE = re.compile(r"\b(?:along|including|portions?\s+(?:of|along))\b", re.IGNORECASE)
 _SPLIT_RE = re.compile(r"\s*(?:,|&|\band\b)\s*", re.IGNORECASE)
 

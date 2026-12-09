@@ -61,10 +61,23 @@ def test_exact_within_town(gaz):
         ("Pob. Oriental", "Poblacion Oriental"),
         ("  Pung-ol  Sibugay. ", "Pung-ol-Sibugay"),
         ("ＴＡＹＵＤ", "Tayud"),
+        ("Brgy. Binaliw", "Binaliw"),
+        ("Brgys. Pitalo", "Pitalo"),
+        ("BRGY Luz", "Luz"),
+        ("Barangay Camp 7", "Camp 7"),
     ],
 )
 def test_normalization(a, b):
     assert normalize_name(a) == normalize_name(b)
+
+
+def test_brgy_prefix_mid_list_resolves(gaz):
+    # Segmenting strips only a leading `Brgy.`; one inside the list must still match.
+    m, _ = gaz.resolve(_seg(["Cebu City"], ["Duljo", "Brgy. Bulacao"]))
+    assert [(x.name_raw, x.match) for x in m] == [
+        ("Duljo", "exact"),
+        ("Brgy. Bulacao", "exact"),
+    ]
 
 
 def test_normalized_match_keeps_name_raw(gaz):

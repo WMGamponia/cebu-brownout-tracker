@@ -35,6 +35,9 @@ from outages.timeparse import MANILA
 log = logging.getLogger("outages.alerts")
 
 PARSE_FAILED_WINDOW = timedelta(days=2)
+# This many upcoming outages of one post with a barangay problem: one "format change?" note.
+FORMAT_SUSPECT = 3
+NO_TOKEN_HEAD = 100  # characters of the area text quoted when no barangay token was found
 
 
 @dataclass(frozen=True)
@@ -126,13 +129,18 @@ def _town_list(towns: Iterable[str]) -> str:
     return ", ".join(ts) if ts else "no town"
 
 
-def _match_notes(conn: sqlite3.Connection, snap: Snapshot, now: datetime, gaz) -> list[Note]:
-    first: dict[str, Outage] = {}
-    for o in sorted(_upcoming(snap, now), key=lambda o: o.start_at):
-        if o.areas_hash and o.areas_hash not in first:
-            first[o.areas_hash] = o
-    if not first:
-        return []
+@dataclass(frozen=True)
+class _Miss:
+    """One barangay-placement problem in an upcoming outage, before it becomes a note."""
+
+    key: str
+    post_url: str
+    areas_hash: str
+    name: str  # the token, or the start of the area text when no token was found
+    text: str  # the note on its own
+
+
+def _misses(conn: sqlite3.Connection, first: dict[str, Outage], gaz) -> list[_Miss]:
     hashes = sorted(first)
     rows = conn.execute(
         "SELECT b.areas_hash, b.seq, b.name_raw, b.psgc_code, b.match, p.towns_json"
@@ -144,11 +152,10 @@ def _match_notes(conn: sqlite3.Connection, snap: Snapshot, now: datetime, gaz) -
     groups: dict[tuple[str, str, str], list] = {}
     for r in rows:
         groups.setdefault((r[0], r[2], r[4]), []).append(r)
-    notes = []
+    out = []
     for (h, name, match), rs in groups.items():
         o = first[h]
         listed = _town_list(json.loads(rs[0][5]))
-        key = f"{match}:{h}:{rs[0][1]}"
         where = f"in the outage on {when(o.start_at, o.end_at)}"
         if match == "other_town":
             towns = _town_list(
@@ -165,7 +172,57 @@ def _match_notes(conn: sqlite3.Connection, snap: Snapshot, now: datetime, gaz) -
                 "alerted for it. Fix: an alias in `aliases.csv`, then "
                 "`python -m outages areas --rebuild`."
             )
-        notes.append(Note((key,), text + f" {e(o.post_url)}"))
+        out.append(_Miss(f"{match}:{h}:{rs[0][1]}", o.post_url, h, name, text))
+    # No token at all leaves no row above: `Portion Tisa, of Cebu City` (Nov 2026).
+    for h, raw in conn.execute(
+        "SELECT p.areas_hash, min(o.areas_raw) FROM area_parses p"
+        " JOIN outages o ON o.areas_hash = p.areas_hash"
+        f" WHERE p.areas_hash IN ({_in(len(hashes))})"
+        " AND p.warnings_json LIKE '%no barangay token%' GROUP BY p.areas_hash",
+        hashes,
+    ).fetchall():
+        o = first[h]
+        head = " ".join(raw.split())[:NO_TOKEN_HEAD]
+        text = (
+            f"The outage on {when(o.start_at, o.end_at)} placed no barangay: `{e(head)}`; no one "
+            "is alerted for it. Fix: the parser (`areas/segment.py`), then "
+            "`python -m outages areas --rebuild`."
+        )
+        out.append(_Miss(f"no_token:{h}", o.post_url, h, head, text))
+    return out
+
+
+def _match_notes(conn: sqlite3.Connection, snap: Snapshot, now: datetime, gaz) -> list[Note]:
+    """One note per placement problem; but a post with `FORMAT_SUSPECT` or more problem outages
+    gets a single note blaming the parser: aliases fix names, not a change in VECO's wording."""
+    first: dict[str, Outage] = {}
+    for o in sorted(_upcoming(snap, now), key=lambda o: o.start_at):
+        if o.areas_hash and o.areas_hash not in first:
+            first[o.areas_hash] = o
+    if not first:
+        return []
+    by_post: dict[str, list[_Miss]] = {}
+    for x in _misses(conn, first, gaz):
+        by_post.setdefault(x.post_url, []).append(x)
+    notes = []
+    for url, xs in by_post.items():
+        bad = {x.areas_hash for x in xs}
+        if len(bad) < FORMAT_SUSPECT:
+            notes += [Note((x.key,), x.text + f" {e(url)}") for x in xs]
+            continue
+        total = len({h for h, o in first.items() if o.post_url == url})
+        row = conn.execute("SELECT slug FROM posts WHERE url = ?", (url,)).fetchone()
+        names = ", ".join(f"`{e(n)}`" for n in dict.fromkeys(x.name for x in xs))
+        notes.append(
+            Note(
+                tuple(x.key for x in xs),
+                f"Post {e(row[0] if row else url)}: {len(bad)} of {total} upcoming outages "
+                f"placed no barangay or matched none ({names}). That many at once is likely a "
+                "change in VECO's wording, not new names: check the parser "
+                "(`areas/segment.py`, `normalize_name`) before adding aliases, then "
+                f"`python -m outages areas --rebuild`. {e(url)}",
+            )
+        )
     return notes
 
 
