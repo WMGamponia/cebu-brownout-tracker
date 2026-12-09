@@ -48,12 +48,13 @@ HELP = (
     "/list — your barangays\n"
     "/remove — unsubscribe\n"
     "/privacy — what this bot stores\n"
-    "/forget — delete everything about you"
+    "/forget — delete everything about you\n\n"
+    "Independent project, not affiliated with VECO or any government agency."
 )
 USAGE = "Usage: /add &lt;barangay&gt;, e.g. /add Lahug"
 WELCOME = (
     "Hi! This bot sends alerts for VECO's scheduled power interruptions in the barangays you "
-    "pick.\n\n"
+    "pick. It's an independent project, not affiliated with VECO or any government agency.\n\n"
     "It runs on one person's computer, so alerts can be late or missed: always check VECO's "
     "own posts too.\n\n"
     "It stores your chat ID, your first name and the barangays you add, only to send these "
