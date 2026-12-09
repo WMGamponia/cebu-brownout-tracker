@@ -329,3 +329,30 @@ def test_misplaced_of_after_first_barangay():
     )
     assert (s.layout, s.towns, s.barangay_tokens) == ("structured", ["Cebu City"], ["Tisa"])
     assert Segment(None, "along portion of Cebu S Hills Rd.") in s.segments
+
+
+@pytest.mark.parametrize(
+    "text, towns, tokens",
+    [
+        # VECO, Dec 6-12 2026: the barangays now carry a `Brgy.` / `Brgys.` prefix.
+        (
+            "Portion of Brgy. Camp 7, Minglanilla, along portion of Brgy. Camp 8 Rd.",
+            ["Minglanilla"],
+            ["Camp 7"],
+        ),
+        (
+            "Portion of Brgys. Pitalo & Langtad, San Fernando & City of Naga, "
+            "along portion of Cebu South Road",
+            ["San Fernando", "City of Naga"],
+            ["Pitalo", "Langtad"],
+        ),
+        (
+            "Portion of Barangay Binaliw, Cebu City, along portion of Binaliw Road",
+            ["Cebu City"],
+            ["Binaliw"],
+        ),
+    ],
+)
+def test_brgy_prefix_dropped(text, towns, tokens):
+    s = segment(text)
+    assert (s.layout, s.towns, s.barangay_tokens) == ("barangay_first", towns, tokens)
