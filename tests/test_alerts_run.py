@@ -62,9 +62,39 @@ def add_outage(
     parse: bool = True,
     purpose: str = "Line maintenance",
     hours: int = 8,
+    post: int | None = None,
 ) -> int:
-    """A post with one version and one outage; areas parsed unless `parse=False`."""
-    pid = conn.execute("SELECT coalesce(max(id), 0) + 1 FROM posts").fetchone()[0]
+    """A post with one version and one outage (or one more outage in `post`); areas parsed
+    unless `parse=False`."""
+    pid = post or conn.execute("SELECT coalesce(max(id), 0) + 1 FROM posts").fetchone()[0]
+    seq = conn.execute("SELECT count(*) FROM outages WHERE post_id = ?", (pid,)).fetchone()[0]
+    if post is None:
+        _add_post(conn, pid, post_status)
+    h = areas_store.areas_hash(raw)
+    cur = conn.execute(
+        "INSERT INTO outages (post_id, seq, heading_text, start_at, end_at, status, purpose,"
+        " areas_raw, areas_key, first_seen_version_id, last_seen_version_id, areas_hash)"
+        " VALUES (?, ?, 'h', ?, ?, 'scheduled', ?, ?, 'k', ?, ?, ?)",
+        (
+            pid,
+            seq,
+            start.isoformat(),
+            (start + timedelta(hours=hours)).isoformat(),
+            purpose,
+            raw,
+            pid,
+            pid,
+            h,
+        ),
+    )
+    if parse:
+        p = areas_store.parse_one(raw, GAZ, RulesExtractor())
+        areas_store.write_parse(conn, h, p, "rules", NOW)
+    conn.commit()
+    return cur.lastrowid
+
+
+def _add_post(conn: sqlite3.Connection, pid: int, post_status: str) -> None:
     conn.execute(
         "INSERT INTO posts (id, url, slug, first_seen_at, parse_status, parse_error)"
         " VALUES (?, ?, ?, 't', ?, ?)",
@@ -81,27 +111,6 @@ def add_outage(
         " VALUES (?, ?, 't', ?, x'00')",
         (pid, pid, f"h{pid}"),
     )
-    h = areas_store.areas_hash(raw)
-    cur = conn.execute(
-        "INSERT INTO outages (post_id, seq, heading_text, start_at, end_at, status, purpose,"
-        " areas_raw, areas_key, first_seen_version_id, last_seen_version_id, areas_hash)"
-        " VALUES (?, 0, 'h', ?, ?, 'scheduled', ?, ?, 'k', ?, ?, ?)",
-        (
-            pid,
-            start.isoformat(),
-            (start + timedelta(hours=hours)).isoformat(),
-            purpose,
-            raw,
-            pid,
-            pid,
-            h,
-        ),
-    )
-    if parse:
-        p = areas_store.parse_one(raw, GAZ, RulesExtractor())
-        areas_store.write_parse(conn, h, p, "rules", NOW)
-    conn.commit()
-    return cur.lastrowid
 
 
 @pytest.fixture
@@ -184,6 +193,43 @@ def test_admin_notes_once_per_key(conn):
     assert "couldn't read the update" in n.to(42)[0]
     n2 = RecordingNotifier()
     assert run(conn, n2).notes == 0 and n2.to(ADMIN) == []
+
+
+def test_many_misses_in_one_post_are_one_format_note(conn):
+    # VECO, Dec 6-12 2026: a wording change left every first barangay unmatched; 15 separate
+    # "add an alias" notes hid that the parser was at fault.
+    pid = add_outage(conn, m(13, 9), "Portion of Xyzzy, Cebu City, along A St.")
+    pid = conn.execute("SELECT post_id FROM outages WHERE id = ?", (pid,)).fetchone()[0]
+    add_outage(conn, m(13, 10), "Portion of Plugh, Mandaue City, along B St.", post=pid)
+    add_outage(conn, m(14, 9), "Portion of Lahug & Frobozz, Cebu City, along C St.", post=pid)
+    add_outage(conn, m(14, 10), "Portion of Cebu City (Lahug) along D St.", post=pid)
+    n = RecordingNotifier()
+    assert run(conn, n).notes == 1
+    (note,) = n.to(ADMIN)
+    assert "3 of 4 upcoming outages" in note and "post-1" in note
+    assert "`Xyzzy`" in note and "`Plugh`" in note and "`Frobozz`" in note
+    assert "segment.py" in note
+    assert run(conn, RecordingNotifier()).notes == 0
+
+
+def test_few_misses_stay_alias_notes(conn):
+    pid = add_outage(conn, m(13, 9), "Portion of Xyzzy, Cebu City, along A St.")
+    pid = conn.execute("SELECT post_id FROM outages WHERE id = ?", (pid,)).fetchone()[0]
+    add_outage(conn, m(13, 10), "Portion of Plugh, Mandaue City, along B St.", post=pid)
+    n = RecordingNotifier()
+    assert run(conn, n).notes == 2
+    assert all("alias" in x and "segment.py" not in x for x in n.to(ADMIN))
+
+
+def test_no_barangay_token_note(conn):
+    # VECO, Nov 29-Dec 5 2026: `Portion Tisa, of Cebu City` parsed to no barangay at all, so no
+    # match row existed and nothing was noted.
+    add_outage(conn, m(13, 9), "Portion Tisa, Portion of Cebu City, along Cebu S Hills Rd.")
+    n = RecordingNotifier()
+    assert run(conn, n).notes == 1
+    (note,) = n.to(ADMIN)
+    assert "no barangay" in note and "Portion Tisa" in note and "segment.py" in note
+    assert run(conn, RecordingNotifier()).notes == 0
 
 
 def test_admin_notes_not_marked_without_admin_chat(conn):
