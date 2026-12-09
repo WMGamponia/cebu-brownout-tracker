@@ -21,13 +21,18 @@ _ABBREV = (
     (re.compile(r"\bsta\b\.?\s*"), "santa "),
     (re.compile(r"\bpob\b\.?\s*"), "poblacion "),
 )
+# `Brgy. Binaliw`, `Brgys. Pitalo`, `Barangay Luz` (VECO's wording since Dec 2026). No barangay
+# in the gazetteer starts with one of these words.
+_PREFIX = re.compile(r"^(?:brgys?|barangays?)\b\.?\s*")
 
 
 def normalize_name(s: str) -> str:
-    """Matching key: NFKC, casefold, `-` = space, collapsed, no trailing `.`, Sto./Sta./Pob.
+    """Matching key: NFKC, casefold, `-` = space, collapsed, no trailing `.`, Sto./Sta./Pob.,
+    no leading `Brgy.`/`Barangay`.
 
     Roman numerals stay as written (`Lawaan I` != `Lawaan 1`)."""
-    s = unicodedata.normalize("NFKC", s).casefold().replace("-", " ")
+    s = unicodedata.normalize("NFKC", s).casefold().replace("-", " ").strip()
+    s = _PREFIX.sub("", s)
     for pat, repl in _ABBREV:
         s = pat.sub(repl, s)
     return " ".join(s.split()).rstrip(".").strip()
